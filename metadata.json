@@ -1,0 +1,6 @@
+{
+  "name": "ULTRON-OS",
+  "description": "Autonomous multi-agent operations console, live facility floorplan, and commerce production terminal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

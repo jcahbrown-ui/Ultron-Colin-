@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Chakra Petch', sans-serif;
+    --font-sans: 'DM Sans', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #040a06;
+    color: #d8fbe4;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle phosphor scanline texture for terminal panels */
+.crt-grid {
+  background-image:
+    linear-gradient(to right, rgba(34, 255, 122, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 255, 122, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.crt-scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.16) 3px,
+    rgba(0, 0, 0, 0.16) 4px
+  );
+}
+
+@keyframes conveyor-slide {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes radar-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes unit-bob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes phosphor-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.animate-conveyor {
+  animation: conveyor-slide 0.9s linear infinite;
+}
+
+.animate-radar {
+  animation: radar-spin 7s linear infinite;
+  transform-origin: center;
+}
+
+.animate-halo {
+  animation: radar-spin 5s linear infinite;
+  transform-origin: center;
+}
+
+.animate-unit-bob {
+  animation: unit-bob 1.5s ease-in-out infinite;
+}
+
+.animate-phosphor-pulse {
+  animation: phosphor-pulse 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-conveyor,
+  .animate-radar,
+  .animate-halo,
+  .animate-unit-bob,
+  .animate-phosphor-pulse {
+    animation: none;
+  }
+}
+
+/* Clean custom scrollbars matching dark phosphor theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #050d08;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #164429;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #22ff7a66;
+}
