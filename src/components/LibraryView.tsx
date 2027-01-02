@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { DirectoryConfig, LibraryItem } from '../types/os';
 import { createZipBlob } from '../utils/generators';
+import { exportGodotProjectFromLibraryGame } from '../utils/godotExport';
 
 interface LibraryViewProps {
   items: LibraryItem[];
@@ -306,17 +307,30 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     )}
 
                     {item.kind === 'html' && (
-                      <div className="border border-[#123721] bg-[#040B06] p-3 flex items-center justify-between gap-2">
-                        <div className="text-[11px] font-mono-tabular text-[#A3D9B5]">
-                          HTML5 PLAYABLE BUILD
+                      <div className="border border-[#123721] bg-[#040B06] p-3 space-y-2">
+                        <div className="text-[10.5px] font-mono-tabular text-[#A3D9B5]">
+                          HTML5 PLAYABLE BUILD · POWERVR-SAFE
                         </div>
-                        <button
-                          onClick={() => setPlayGameItem(item)}
-                          className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono-tabular font-semibold border border-[#E879F9] bg-[#E879F9]/15 text-[#E879F9] hover:bg-[#E879F9]/25 cursor-pointer"
-                        >
-                          <Gamepad2 className="w-3.5 h-3.5" />
-                          <span>PLAY DEMO</span>
-                        </button>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            onClick={() => setPlayGameItem(item)}
+                            className="flex-1 min-w-[110px] flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[10.5px] font-mono-tabular font-semibold border border-[#E879F9] bg-[#E879F9]/15 text-[#E879F9] hover:bg-[#E879F9]/25 cursor-pointer"
+                          >
+                            <Gamepad2 className="w-3.5 h-3.5" />
+                            <span>PLAY DEMO</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              const out = exportGodotProjectFromLibraryGame(item);
+                              onLogZipExport(1, out.bytes);
+                            }}
+                            title="Export Godot 4 Android Editor project (.ZIP with GL Compatibility renderer)"
+                            className="flex-1 min-w-[110px] flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[10.5px] font-mono-tabular font-semibold border border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8] hover:bg-[#38BDF8]/25 cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>GODOT .ZIP</span>
+                          </button>
+                        </div>
                       </div>
                     )}
 

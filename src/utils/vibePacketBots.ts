@@ -276,6 +276,15 @@ export function screenVibePacketInHouse(
     issues.push('Unsafe dynamic execution or hardcoded key pattern detected.');
   }
 
+  // License firewall check (blocks leaked GPL/copyleft headers from entering commercial packets)
+  const hasCopyleftLeak =
+    /GNU GENERAL PUBLIC LICENSE|GPL-?3\.0|id Software.*copyright|All rights reserved/i.test(body);
+  if (!hasCopyleftLeak && packet.commercialSafe !== false) {
+    passed.push('License Firewall');
+  } else {
+    issues.push('Copyleft/GPL header or non-commercial tag detected — rewrite cleanly.');
+  }
+
   return {
     ...packet,
     stage: issues.length === 0 ? 'in_house_screened' : 'in_house_draft',

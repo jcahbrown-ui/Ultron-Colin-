@@ -6,6 +6,11 @@ import {
 import { readDeviceNetworkSnapshot } from '../utils/deviceNetwork';
 import { loadSavedBrainPref } from '../utils/externalAi';
 import { DEFAULT_VIBE_BOTS, INITIAL_VIBE_PACKETS } from '../utils/vibePacketBots';
+import {
+  loadDepartmentShiftHistory,
+  loadDepartmentSlots,
+} from '../utils/departmentProfiles';
+import { loadMechanicSpecs } from '../utils/mechanicHarvester';
 
 const savedBrainPref = loadSavedBrainPref();
 
@@ -19,6 +24,8 @@ export const INITIAL_OS_STATE: OSState = {
   activeEtsyStoreId: 'etsy1',
   activeOutputChannelId: 'fiverr',
   activeResearchTrackId: 'compete',
+  departmentSlots: loadDepartmentSlots(),
+  departmentShiftHistory: loadDepartmentShiftHistory(),
   brain: {
     provider: savedBrainPref?.provider ?? 'server-ai',
     linkMode: 'offline',
@@ -1504,6 +1511,7 @@ export const INITIAL_OS_STATE: OSState = {
   ],
   vibeBots: DEFAULT_VIBE_BOTS,
   vibePackets: INITIAL_VIBE_PACKETS,
+  mechanicSpecs: loadMechanicSpecs(),
   chatMessages: [
     {
       id: 'chat-init-1',

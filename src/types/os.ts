@@ -382,6 +382,39 @@ export interface VibeCoderBot {
   lastBuiltAt: number | null;
 }
 
+export type SourceLicenseTag = 'MIT' | 'APACHE_2' | 'GPL_3_STUDY' | 'PROPRIETARY_STUDY';
+
+export type InternalEngineId =
+  | 'html5_canvas'
+  | 'pixellab_sprite'
+  | 'webaudio_synth'
+  | 'thumbnail_canvas'
+  | 'godot4_gdscript'
+  | 'comfyui_bridge';
+
+export interface MechanicSpec {
+  id: string;
+  code: string;
+  title: string;
+  sourceOrigin: string;
+  sourceFileName: string;
+  sourceFileExt: string;
+  sourceBytes: number;
+  licenseTag: SourceLicenseTag;
+  commercialSafe: boolean;
+  firewallPassed: boolean;
+  rawSourceStripped: boolean;
+  distilledConcept: string;
+  mathNotes: string;
+  targetEngine: InternalEngineId;
+  suggestedTemplate: VibePacketTemplateKind;
+  researchFileId?: string;
+  status: 'distilled' | 'synthesized';
+  linkedPacketCode?: string;
+  linkedLibraryTitle?: string;
+  createdAt: number;
+}
+
 export interface VibeBotPacket {
   id: string;
   code: string;
@@ -400,8 +433,48 @@ export interface VibeBotPacket {
   screenedBy?: string;
   updatedBy?: string;
   destination?: 'ultron_qa' | 'in_house_sale';
+  sourceLicense?: SourceLicenseTag;
+  commercialSafe?: boolean;
+  mechanicSpecCode?: string;
+  internalEngine?: InternalEngineId;
+  firewallNote?: string;
   createdAt: number;
   updatedAt: number;
+}
+
+export type DepartmentProfileId =
+  | 'RESEARCH_LAB'
+  | 'GAME_DEV'
+  | 'ETSY_SHOP'
+  | 'CODE_LAB'
+  | 'AUDIO_STUDIO'
+  | 'MARKETING';
+
+export type DepartmentSlotId = 'research' | 'factory1' | 'factory2' | 'media';
+
+export interface DepartmentSlotState {
+  slotId: DepartmentSlotId;
+  profileId: DepartmentProfileId;
+  genre: string;
+  subject: string;
+  batchScale: number;
+  locked: boolean;
+  permanentLock: boolean;
+  revision: number;
+  seed: number;
+  updatedAt: string;
+}
+
+export interface DepartmentShiftRecord {
+  id: string;
+  slotId: DepartmentSlotId;
+  fromProfileId: DepartmentProfileId;
+  toProfileId: DepartmentProfileId;
+  genre: string;
+  subject: string;
+  batchScale: number;
+  revision: number;
+  timestamp: string;
 }
 
 export interface OSState {
@@ -414,6 +487,8 @@ export interface OSState {
   activeEtsyStoreId: 'etsy1' | 'etsy2' | 'etsy3';
   activeOutputChannelId: 'fiverr' | 'assets' | 'affiliate' | 'software' | 'music';
   activeResearchTrackId: ResearchTrack['id'];
+  departmentSlots: Record<DepartmentSlotId, DepartmentSlotState>;
+  departmentShiftHistory: DepartmentShiftRecord[];
   brain: BrainConfig;
   deviceNet: DeviceNetworkState;
   directory: DirectoryConfig;
@@ -437,6 +512,7 @@ export interface OSState {
   taskAutoPrune?: boolean;
   vibeBots: VibeCoderBot[];
   vibePackets: VibeBotPacket[];
+  mechanicSpecs: MechanicSpec[];
   logs: LogEntry[];
   chatMessages: ChatMessage[];
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, FileSearch, Radar, Send, Sparkles } from 'lucide-react';
+import { ArrowLeft, FileSearch, Lock, Radar, Send, Sparkles } from 'lucide-react';
 import { Agent, ResearchFile, ResearchTrack } from '../types/os';
 
 interface ResearchLabViewProps {
@@ -53,8 +53,15 @@ export const ResearchLabView: React.FC<ResearchLabViewProps> = ({
         {/* Top Terminal Header */}
         <div className="border border-[#164429] bg-[#06120A] p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-[11px] font-mono-tabular tracking-[0.14em] text-[#38BDF8]">
-              RESEARCH LAB / COMPETITOR INTELLIGENCE
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-tabular tracking-[0.14em] text-[#38BDF8]">
+              <span>RESEARCH LAB / COMPETITOR INTELLIGENCE</span>
+              <span
+                title="Research Lab is permanently fixed and cannot be shifted out"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] border border-[#38BDF8]/70 bg-[#38BDF8]/10 text-[#38BDF8]"
+              >
+                <Lock className="w-3 h-3" />
+                <span>FIXED</span>
+              </span>
             </div>
             <h1 className="font-display text-2xl lg:text-3xl font-bold tracking-[0.06em] text-[#D8FBE4] mt-0.5">
               {activeTrack.label}

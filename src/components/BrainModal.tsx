@@ -399,67 +399,74 @@ export const BrainModal: React.FC<BrainModalProps> = ({
   };
 
   return (
-    <div onClick={onClose} className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div onClick={onClose} className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-2 sm:p-4">
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-[#22FF7A] bg-[#06120A] p-4 space-y-4 shadow-[0_0_32px_rgba(34,255,122,0.14)]"
+        className="w-full max-w-2xl max-h-[88dvh] flex flex-col border border-[#22FF7A] bg-[#06120A] shadow-[0_0_32px_rgba(34,255,122,0.14)] overflow-hidden"
       >
-        {/* Streamlined Header + Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#164429] pb-3">
-          <div className="flex items-center gap-2.5">
-            <Settings className="w-4 h-4 text-[#22FF7A]" />
-            <h2 className="font-display text-base font-bold tracking-[0.12em] text-[#D8FBE4]">
-              SYSTEM SETTINGS
-            </h2>
+        {/* Sticky Header + Tabs */}
+        <div className="shrink-0 bg-[#051009] border-b border-[#164429] px-3.5 py-2.5 sm:px-4 sm:py-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Settings className="w-4 h-4 text-[#22FF7A]" />
+              <h2 className="font-display text-sm sm:text-base font-bold tracking-[0.12em] text-[#D8FBE4]">
+                SYSTEM SETTINGS
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Settings"
+              className="p-1.5 border border-[#164429] text-[#6FA883] hover:border-[#22FF7A] hover:text-[#22FF7A] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[11px] font-mono-tabular">
+          <div className="grid grid-cols-3 gap-1.5 text-[10px] sm:text-[11px] font-mono-tabular">
             <button
               type="button"
               onClick={() => setTab('server')}
-              className={`flex items-center gap-1.5 px-2.5 py-1 border cursor-pointer ${
+              className={`flex items-center justify-center gap-1 px-2 py-1.5 border cursor-pointer whitespace-nowrap ${
                 tab === 'server'
                   ? 'border-[#22FF7A] bg-[#22FF7A]/15 text-[#22FF7A] font-semibold'
                   : 'border-[#164429] text-[#6FA883] hover:text-[#D8FBE4]'
               }`}
             >
-              <Server className="w-3 h-3" />
+              <Server className="w-3 h-3 shrink-0" />
               <span>AI SERVER</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('directory')}
-              className={`flex items-center gap-1.5 px-2.5 py-1 border cursor-pointer ${
+              className={`flex items-center justify-center gap-1 px-2 py-1.5 border cursor-pointer whitespace-nowrap ${
                 tab === 'directory'
                   ? 'border-[#34D399] bg-[#34D399]/15 text-[#34D399] font-semibold'
                   : 'border-[#164429] text-[#6FA883] hover:text-[#D8FBE4]'
               }`}
             >
-              <BookOpen className="w-3 h-3" />
-              <span>DIRECTORY &amp; VOCAB</span>
+              <BookOpen className="w-3 h-3 shrink-0" />
+              <span className="sm:hidden">DIR &amp; VOCAB</span>
+              <span className="hidden sm:inline">DIRECTORY &amp; VOCAB</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('ui')}
-              className={`flex items-center gap-1.5 px-2.5 py-1 border cursor-pointer ${
+              className={`flex items-center justify-center gap-1 px-2 py-1.5 border cursor-pointer whitespace-nowrap ${
                 tab === 'ui'
                   ? 'border-[#22FF7A] bg-[#22FF7A]/15 text-[#22FF7A] font-semibold'
                   : 'border-[#164429] text-[#6FA883] hover:text-[#D8FBE4]'
               }`}
             >
-              <Sliders className="w-3 h-3" />
-              <span>CONSOLE UI</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close Settings"
-              className="p-1 ml-1 border border-[#164429] text-[#6FA883] hover:text-[#22FF7A] cursor-pointer"
-            >
-              <X className="w-4 h-4" />
+              <Sliders className="w-3 h-3 shrink-0" />
+              <span className="sm:hidden">UI</span>
+              <span className="hidden sm:inline">CONSOLE UI</span>
             </button>
           </div>
         </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-4">
 
         {tab === 'server' && (
           <form onSubmit={handleConnect} className="space-y-3 text-xs font-mono-tabular">
@@ -968,71 +975,83 @@ export const BrainModal: React.FC<BrainModalProps> = ({
                 })}
               </div>
 
-              {/* Add Vocabulary Verb */}
-              <form onSubmit={handleAddVocab} className="grid grid-cols-12 gap-1.5 pt-1">
-                <input
-                  type="text"
-                  value={newVerb}
-                  onChange={(e) => setNewVerb(e.target.value)}
-                  placeholder="VERB (e.g. AUDIT_MUG)"
-                  className="col-span-4 bg-[#06120A] border border-[#164429] px-2 py-1 text-[11px] text-[#D8FBE4]"
-                />
-                <select
-                  value={newPacketType}
-                  onChange={(e) => setNewPacketType(e.target.value as PacketType)}
-                  className="col-span-3 bg-[#06120A] border border-[#164429] px-1.5 py-1 text-[11px] text-[#D8FBE4]"
-                >
-                  {Object.keys(PACKET_STYLE).map((k) => (
-                    <option key={k} value={k}>
-                      {k}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={newSourceRoom}
-                  onChange={(e) => setNewSourceRoom(e.target.value as RoomId)}
-                  className="col-span-2 bg-[#06120A] border border-[#164429] px-1 py-1 text-[11px] text-[#D8FBE4]"
-                >
-                  {rooms.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.id}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={newTargetRoom}
-                  onChange={(e) => setNewTargetRoom(e.target.value as RoomId)}
-                  className="col-span-2 bg-[#06120A] border border-[#164429] px-1 py-1 text-[11px] text-[#D8FBE4]"
-                >
-                  {rooms.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.id}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="submit"
-                  aria-label="Add vocabulary verb"
-                  className="col-span-1 flex items-center justify-center border border-[#22FF7A] bg-[#22FF7A]/15 text-[#22FF7A] hover:bg-[#22FF7A]/25 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-                <select
-                  value={newScope}
-                  onChange={(e) => setNewScope(e.target.value as 'offline' | 'online' | 'both')}
-                  className="col-span-3 bg-[#06120A] border border-[#164429] px-1.5 py-1 text-[11px] text-[#D8FBE4]"
-                >
-                  <option value="both">offline+online</option>
-                  <option value="offline">offline only</option>
-                  <option value="online">online only</option>
-                </select>
-                <input
-                  type="text"
-                  value={newMeaning}
-                  onChange={(e) => setNewMeaning(e.target.value)}
-                  placeholder="Instruction meaning for Ultron & workers..."
-                  className="col-span-9 bg-[#06120A] border border-[#164429] px-2 py-1 text-[11px] text-[#D8FBE4]"
-                />
+              {/* Add Vocabulary Verb (responsive mobile layout) */}
+              <form onSubmit={handleAddVocab} className="space-y-2 pt-2 border-t border-[#10301D]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    value={newVerb}
+                    onChange={(e) => setNewVerb(e.target.value)}
+                    placeholder="NEW VERB (e.g. AUDIT_MUG)"
+                    className="w-full bg-[#06120A] border border-[#164429] px-2.5 py-1.5 text-[11px] text-[#D8FBE4] placeholder-[#4B7A5C] focus:outline-none focus:border-[#34D399]"
+                  />
+                  <select
+                    value={newPacketType}
+                    onChange={(e) => setNewPacketType(e.target.value as PacketType)}
+                    className="w-full bg-[#06120A] border border-[#164429] px-2 py-1.5 text-[11px] text-[#D8FBE4] focus:outline-none focus:border-[#34D399]"
+                  >
+                    {Object.keys(PACKET_STYLE).map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  <select
+                    value={newSourceRoom}
+                    onChange={(e) => setNewSourceRoom(e.target.value as RoomId)}
+                    aria-label="Source room"
+                    className="w-full bg-[#06120A] border border-[#164429] px-1.5 py-1.5 text-[10.5px] text-[#D8FBE4]"
+                  >
+                    {rooms.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        From: {r.id}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={newTargetRoom}
+                    onChange={(e) => setNewTargetRoom(e.target.value as RoomId)}
+                    aria-label="Target room"
+                    className="w-full bg-[#06120A] border border-[#164429] px-1.5 py-1.5 text-[10.5px] text-[#D8FBE4]"
+                  >
+                    {rooms.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        To: {r.id}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={newScope}
+                    onChange={(e) => setNewScope(e.target.value as 'offline' | 'online' | 'both')}
+                    aria-label="Directory scope"
+                    className="w-full bg-[#06120A] border border-[#164429] px-1.5 py-1.5 text-[10.5px] text-[#D8FBE4]"
+                  >
+                    <option value="both">Both</option>
+                    <option value="offline">Offline</option>
+                    <option value="online">Online</option>
+                  </select>
+                </div>
+
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newMeaning}
+                    onChange={(e) => setNewMeaning(e.target.value)}
+                    placeholder="Meaning for Ultron & workers..."
+                    className="flex-1 min-w-0 bg-[#06120A] border border-[#164429] px-2.5 py-1.5 text-[11px] text-[#D8FBE4] placeholder-[#4B7A5C] focus:outline-none focus:border-[#34D399]"
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Add vocabulary verb"
+                    className="px-3 py-1.5 flex items-center gap-1 border border-[#22FF7A] bg-[#22FF7A]/15 text-[#22FF7A] hover:bg-[#22FF7A]/25 text-[11px] font-semibold cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>ADD</span>
+                  </button>
+                </div>
               </form>
             </div>
           </div>
@@ -1116,6 +1135,7 @@ export const BrainModal: React.FC<BrainModalProps> = ({
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

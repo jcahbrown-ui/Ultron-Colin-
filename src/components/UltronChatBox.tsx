@@ -187,29 +187,30 @@ export const UltronChatBox: React.FC<UltronChatBoxProps> = ({
 
   const containerClass =
     variant === 'drawer'
-      ? 'fixed bottom-14 right-3 sm:right-4 z-40 w-[calc(100vw-1.5rem)] sm:w-[440px] max-h-[76vh] flex flex-col border border-[#22FF7A] bg-[#051009] shadow-[0_0_32px_rgba(34,255,122,0.22)]'
+      ? 'fixed bottom-16 right-2 left-2 sm:left-auto sm:right-4 z-40 sm:w-[440px] max-h-[78dvh] flex flex-col border border-[#22FF7A] bg-[#051009] shadow-[0_0_32px_rgba(34,255,122,0.22)]'
       : 'p-3.5 flex flex-col gap-2 bg-[#040B06]';
 
   const feedClass =
     variant === 'drawer'
-      ? 'flex-1 min-h-[220px] max-h-[360px] overflow-y-auto p-3 space-y-2.5 bg-[#030906]'
+      ? 'flex-1 min-h-[200px] max-h-[42dvh] sm:max-h-[360px] overflow-y-auto p-3 space-y-2.5 bg-[#030906]'
       : 'max-h-44 overflow-y-auto space-y-2 p-2 border border-[#123721] bg-[#030805]';
 
   return (
     <section aria-label="Ultron Voice and Direction Chatbox" className={containerClass}>
       {/* Header */}
       <div
-        className={`flex items-center justify-between gap-2 text-[10px] font-mono-tabular ${
-          variant === 'drawer' ? 'px-3 py-2 border-b border-[#164429] bg-[#06140B]' : ''
+        className={`flex items-center justify-between gap-1.5 text-[10px] font-mono-tabular ${
+          variant === 'drawer' ? 'px-2.5 sm:px-3 py-2 border-b border-[#164429] bg-[#06140B]' : ''
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
           <MessageSquare className="w-3.5 h-3.5 text-[#22FF7A] shrink-0" />
-          <span className="font-bold tracking-wider text-[#D8FBE4] truncate">
-            ULTRON VOICE &amp; DIRECTION CHAT
+          <span className="font-bold tracking-wider text-[#D8FBE4] whitespace-nowrap">
+            <span className="sm:hidden">ULTRON</span>
+            <span className="hidden sm:inline">ULTRON VOICE &amp; CHAT</span>
           </span>
           <span
-            className={`px-1.5 py-0.5 text-[9px] border shrink-0 ${
+            className={`px-1.5 py-0.5 text-[9px] border shrink-0 whitespace-nowrap ${
               brain.connected
                 ? 'border-[#38BDF8]/60 bg-[#38BDF8]/12 text-[#38BDF8]'
                 : 'border-[#164429] text-[#6FA883]'
@@ -219,19 +220,20 @@ export const UltronChatBox: React.FC<UltronChatBoxProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={toggleVoiceListening}
-            title={listening ? 'Listening to voice...' : 'Click to talk directly to Ultron'}
-            className={`px-2 py-0.5 text-[9.5px] font-mono-tabular border flex items-center gap-1 cursor-pointer transition-colors ${
+            title={listening ? 'Listening to voice...' : 'Tap to talk directly to Ultron'}
+            className={`px-2 py-1 text-[9.5px] font-mono-tabular border flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
               listening
                 ? 'border-[#22FF7A] bg-[#22FF7A] text-[#041008] font-bold animate-pulse'
                 : 'border-[#22FF7A]/60 bg-[#22FF7A]/10 text-[#22FF7A] hover:bg-[#22FF7A]/20'
             }`}
           >
             {listening ? <Mic className="w-3 h-3 animate-bounce" /> : <MicOff className="w-3 h-3" />}
-            <span>{listening ? 'LISTENING...' : 'TALK TO ULTRON'}</span>
+            <span className="sm:hidden">{listening ? 'LIVE' : 'TALK'}</span>
+            <span className="hidden sm:inline">{listening ? 'LISTENING...' : 'TALK TO ULTRON'}</span>
           </button>
 
           {onClearChat && messages.length > 1 && (
@@ -434,10 +436,10 @@ export const UltronChatBox: React.FC<UltronChatBoxProps> = ({
             onKeyDown={handleKeyDown}
             placeholder={
               listening
-                ? 'Listening to your voice command for Ultron...'
-                : 'Talk or type direction (e.g. "Ultron, dictate research query to research lab", "shift Cipher to vibe coding")...'
+                ? 'Listening...'
+                : 'Type or tap mic to direct Ultron...'
             }
-            className={`w-full resize-none bg-[#030805] border px-2.5 py-1.5 text-xs font-sans text-[#D8FBE4] placeholder-[#4B7A5C] focus:outline-none ${
+            className={`w-full resize-none bg-[#030805] border px-2.5 py-2 text-xs font-sans text-[#D8FBE4] placeholder-[#4B7A5C] focus:outline-none leading-snug ${
               listening ? 'border-[#22FF7A] bg-[#051A0E]' : 'border-[#164429] focus:border-[#22FF7A]'
             }`}
           />

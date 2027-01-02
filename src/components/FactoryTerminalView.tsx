@@ -6,6 +6,8 @@ import {
   Edit3,
   Gamepad2,
   Image as ImageIcon,
+  Layers,
+  Lock,
   Music,
   Package,
   Pause,
@@ -17,19 +19,26 @@ import {
 } from 'lucide-react';
 import {
   Agent,
+  DepartmentSlotState,
   DesignCard,
   EtsyStore,
+  InternalEngineId,
   LibraryItem,
+  MechanicSpec,
   OutputChannel,
+  ResearchFile,
   RoomId,
+  SourceLicenseTag,
   VibeBotPacket,
   VibeCoderBot,
   VibePacketTemplateKind,
   WorkerAccessKey,
 } from '../types/os';
 import { ACCESS_GRANT_META, findEligibleCrossDeptHelpers } from '../utils/directoryBus';
+import { DEPARTMENT_PROFILES } from '../utils/departmentProfiles';
 import { PodArtwork } from './PodArtwork';
 import { VibeCodingBotDeck } from './VibeCodingBotDeck';
+import { MechanicHarvesterPanel } from './MechanicHarvesterPanel';
 
 export type GeneratorKind = 'sprite' | 'thumbnail' | 'loop' | 'sfx' | 'game';
 
@@ -64,6 +73,22 @@ interface FactoryTerminalViewProps {
   onPushVibePacketToQa?: (packetId: string, reviewerName: string) => void;
   onSendVibePacketToSale?: (packetId: string, reviewerName: string) => void;
   onDeleteVibePacket?: (packetId: string) => void;
+  activeSlot?: DepartmentSlotState;
+  onOpenDepartmentSwitcher?: () => void;
+  mechanicSpecs?: MechanicSpec[];
+  researchFiles?: ResearchFile[];
+  onDistillManualMechanic?: (params: {
+    title: string;
+    sourceOrigin: string;
+    sourceFileName: string;
+    rawText: string;
+    licenseTag: SourceLicenseTag;
+    targetEngine: InternalEngineId;
+  }) => { ok: boolean; error?: string };
+  onDistillResearchMechanic?: (file: ResearchFile) => { ok: boolean; error?: string };
+  onSynthesizeMechanicPacket?: (specId: string) => void;
+  onBuildAssetFromMechanic?: (spec: MechanicSpec) => Promise<void>;
+  onDeleteMechanicSpec?: (specId: string) => void;
 }
 
 export const FactoryTerminalView: React.FC<FactoryTerminalViewProps> = ({
@@ -97,6 +122,15 @@ export const FactoryTerminalView: React.FC<FactoryTerminalViewProps> = ({
   onPushVibePacketToQa,
   onSendVibePacketToSale,
   onDeleteVibePacket,
+  activeSlot,
+  onOpenDepartmentSwitcher,
+  mechanicSpecs,
+  researchFiles,
+  onDistillManualMechanic,
+  onDistillResearchMechanic,
+  onSynthesizeMechanicPacket,
+  onBuildAssetFromMechanic,
+  onDeleteMechanicSpec,
 }) => {
   const [showAuditModal, setShowAuditModal] = useState(false);
   const [showModifyModal, setShowModifyModal] = useState(false);
@@ -207,6 +241,37 @@ export const FactoryTerminalView: React.FC<FactoryTerminalViewProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Active Single-Bay Department Profile Strip */}
+          {activeSlot && onOpenDepartmentSwitcher && (
+            <div className="mt-3 border border-[#164429] bg-[#040B06] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                <span className="text-[#22FF7A] font-bold">
+                  {DEPARTMENT_PROFILES[activeSlot.profileId].shortLabel}
+                </span>
+                <span className="text-[#87BA98] truncate">
+                  {activeSlot.genre.replace(/_/g, ' ')} · {activeSlot.batchScale}× batch
+                </span>
+                <span className="hidden md:inline text-[#6FA883]">
+                  {DEPARTMENT_PROFILES[activeSlot.profileId].outputSpec}
+                </span>
+                {activeSlot.locked && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] border border-[#F59E0B]/60 text-[#F59E0B]">
+                    <Lock className="w-2.5 h-2.5" />
+                    <span>PINNED</span>
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onOpenDepartmentSwitcher}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-semibold border border-[#22FF7A]/70 bg-[#22FF7A]/10 text-[#22FF7A] hover:bg-[#22FF7A]/20 transition-colors cursor-pointer shrink-0"
+              >
+                <Layers className="w-3 h-3" />
+                <span>SHIFT BAY</span>
+              </button>
+            </div>
+          )}
 
           {/* 4 KPI Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
@@ -532,6 +597,26 @@ export const FactoryTerminalView: React.FC<FactoryTerminalViewProps> = ({
             </div>
           )}
         </div>
+
+        {/* Two-Step License-Quarantined Mechanic Harvester (Factory 2 · Vibe Coding) */}
+        {!isFactory1 &&
+          mechanicSpecs &&
+          researchFiles &&
+          onDistillManualMechanic &&
+          onDistillResearchMechanic &&
+          onSynthesizeMechanicPacket &&
+          onBuildAssetFromMechanic &&
+          onDeleteMechanicSpec && (
+            <MechanicHarvesterPanel
+              specs={mechanicSpecs}
+              researchFiles={researchFiles}
+              onDistillManual={onDistillManualMechanic}
+              onDistillResearch={onDistillResearchMechanic}
+              onSynthesizePacket={onSynthesizeMechanicPacket}
+              onBuildAssetFromSpec={onBuildAssetFromMechanic}
+              onDeleteSpec={onDeleteMechanicSpec}
+            />
+          )}
 
         {/* Dedicated Local Packet-Programmer Bots — Locked strictly to Vibe Coding (Factory 2) */}
         {!isFactory1 &&

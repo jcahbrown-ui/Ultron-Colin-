@@ -17,16 +17,16 @@ function getServerAiClient(): GoogleGenAI | null {
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return null;
   return new GoogleGenAI({
     apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' }, timeout: 15000 },
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' }, timeout: 10000 },
   });
 }
 
 function isQuotaOrTimeoutError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
-  return /429|RESOURCE_EXHAUSTED|rate limit|quota|timeout|aborted/i.test(msg);
+  return /429|RESOURCE_EXHAUSTED|rate limit|quota|timeout|timed out|aborted|503|UNAVAILABLE/i.test(msg);
 }
 
-function withFastTimeout<T>(promise: Promise<T>, ms = 15000): Promise<T> {
+function withFastTimeout<T>(promise: Promise<T>, ms = 8000): Promise<T> {
   return Promise.race([
     promise,
     new Promise<T>((_, reject) =>
@@ -48,12 +48,12 @@ async function runInteractionWithFallback<T>(
 ): Promise<{ interaction: T; modelUsed: string }> {
   const chosen = selectActiveServerModel(requestedModel);
   try {
-    const interaction = await withFastTimeout(run(chosen), 15000);
+    const interaction = await withFastTimeout(run(chosen), 8000);
     return { interaction, modelUsed: chosen };
   } catch (err) {
     if (chosen !== FAST_FALLBACK_MODEL && isQuotaOrTimeoutError(err)) {
       primaryCooldownUntil = Date.now() + 10 * 60 * 1000;
-      const fallbackInteraction = await withFastTimeout(run(FAST_FALLBACK_MODEL), 15000);
+      const fallbackInteraction = await withFastTimeout(run(FAST_FALLBACK_MODEL), 10000);
       return { interaction: fallbackInteraction, modelUsed: FAST_FALLBACK_MODEL };
     }
     throw err;

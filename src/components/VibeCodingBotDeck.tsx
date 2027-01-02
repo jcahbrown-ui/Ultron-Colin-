@@ -313,12 +313,20 @@ export const VibeCodingBotDeck: React.FC<VibeCodingBotDeckProps> = ({
                       <span className={`px-1.5 py-0.5 text-[9.5px] border ${stageMeta.cls}`}>
                         {stageMeta.label}
                       </span>
+                      {pkt.mechanicSpecCode && (
+                        <span className="px-1.5 py-0.5 text-[9.5px] border border-[#22FF7A]/60 bg-[#22FF7A]/10 text-[#22FF7A]">
+                          CLEAN-ROOM · {pkt.mechanicSpecCode}
+                        </span>
+                      )}
                     </div>
                     <div className="text-[10px] text-[#6FA883] mt-0.5">
                       By {pkt.botName} · {VIBE_TEMPLATE_META[pkt.templateKind].short} · Verb: {pkt.verb}
                       {pkt.screenedBy ? ` · Screened: ${pkt.screenedBy}` : ''}
                       {pkt.updatedBy ? ` · Edited: ${pkt.updatedBy}` : ''}
                     </div>
+                    {pkt.firewallNote && (
+                      <div className="text-[9.5px] text-[#38BDF8] mt-0.5">{pkt.firewallNote}</div>
+                    )}
                   </div>
 
                   <button

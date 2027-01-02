@@ -18,6 +18,7 @@ import {
 } from './types/os';
 import {
   analyzeCompetitorCopy,
+  detectGameConcept,
   generateAudioLoop,
   generateSfxWav,
   generateSpriteSheet,
@@ -70,7 +71,33 @@ import { UltronChatBox } from './components/UltronChatBox';
 import { ColdWalletModal } from './components/ColdWalletModal';
 import { WorkerSkillTreeModal } from './components/WorkerSkillTreeModal';
 import { NeuralSwarmModal } from './components/NeuralSwarmModal';
-import { ColdWalletState, ColdWalletTransaction, VibePacketTemplateKind } from './types/os';
+import { DepartmentSwitcherModal } from './components/DepartmentSwitcherModal';
+import {
+  ColdWalletState,
+  ColdWalletTransaction,
+  DepartmentProfileId,
+  DepartmentSlotId,
+  InternalEngineId,
+  MechanicSpec,
+  SourceLicenseTag,
+  VibePacketTemplateKind,
+} from './types/os';
+import {
+  applySingleBayShift,
+  createDefaultDepartmentSlots,
+  DEPARTMENT_PROFILES,
+  DEPARTMENT_SLOT_META,
+  DEPARTMENT_SLOT_ORDER,
+  saveDepartmentShiftHistory,
+  saveDepartmentSlots,
+} from './utils/departmentProfiles';
+import {
+  distillMechanicFromResearchFile,
+  distillMechanicFromSource,
+  INTERNAL_ENGINES,
+  saveMechanicSpecs,
+  synthesizeCleanRoomPacket,
+} from './utils/mechanicHarvester';
 import {
   generateVibeBotPacket,
   screenVibePacketInHouse,
@@ -102,7 +129,19 @@ const HIRE_CALLSIGNS = [
 ];
 
 export default function App() {
-  const [state, setState] = useState<OSState>(INITIAL_OS_STATE);
+  const [state, setState] = useState<OSState>(() => ({
+    ...INITIAL_OS_STATE,
+    rooms: INITIAL_OS_STATE.rooms.map((room) => {
+      if (room.id === 'factory1' || room.id === 'factory2' || room.id === 'media') {
+        const slot = INITIAL_OS_STATE.departmentSlots[room.id];
+        if (slot) {
+          const meta = DEPARTMENT_PROFILES[slot.profileId];
+          return { ...room, subtitle: meta.roomSubtitle, description: meta.description };
+        }
+      }
+      return room;
+    }),
+  }));
   const [brainModalOpen, setBrainModalOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'server' | 'directory' | 'ui'>('server');
   const [latestBuiltItem, setLatestBuiltItem] = useState<LibraryItem | null>(null);
@@ -111,6 +150,8 @@ export default function App() {
   const [coldWalletModalOpen, setColdWalletModalOpen] = useState(false);
   const [skillTreeModalOpen, setSkillTreeModalOpen] = useState(false);
   const [neuralModalOpen, setNeuralModalOpen] = useState(false);
+  const [deptModalOpen, setDeptModalOpen] = useState(false);
+  const [deptModalBayId, setDeptModalBayId] = useState<DepartmentSlotId>('factory1');
 
   // Standalone Neural Intent Engine, Worker Pool, RAM Guard & Swarm Coordinator
   const neuralRef = useRef<UltronIntentNeuralEngine | null>(null);
@@ -159,6 +200,12 @@ export default function App() {
 
   const packetSeqRef = useRef(404);
   const vibePacketSeqRef = useRef(102);
+  const mechanicSeqRef = useRef(
+    INITIAL_OS_STATE.mechanicSpecs.reduce((max, s) => {
+      const m = /MEC-(\d+)/.exec(s.code);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 3)
+  );
   const verifyingPacketIdsRef = useRef<Set<string>>(new Set());
   const lastAiVerifyAtRef = useRef(0);
 
@@ -1954,7 +2001,7 @@ export default function App() {
       const pkt = prev.vibePackets.find((p) => p.id === packetId);
       if (!pkt || pkt.department !== 'factory2') return prev;
       const screened =
-        pkt.checksPassed.length === 4 && pkt.checkIssues.length === 0
+        pkt.checksPassed.length === 5 && pkt.checkIssues.length === 0
           ? pkt
           : screenVibePacketInHouse(pkt, reviewerName);
       if (screened.checkIssues.length > 0) {
@@ -2080,6 +2127,273 @@ export default function App() {
     }));
   };
 
+  // === Single-Bay Department Switcher Handlers (Research Lab stays permanently fixed) ===
+  const handleShiftDepartmentSlot = (
+    slotId: DepartmentSlotId,
+    profileId: DepartmentProfileId,
+    overrides: { genre: string; subject: string; batchScale: number }
+  ): { ok: boolean; error?: string } => {
+    const result = applySingleBayShift(
+      state.departmentSlots,
+      slotId,
+      profileId,
+      overrides,
+      nowStamp()
+    );
+    if (!result.record) {
+      return { ok: false, error: result.error ?? 'Shift blocked.' };
+    }
+    const targetMeta = DEPARTMENT_PROFILES[profileId];
+    const bayMeta = DEPARTMENT_SLOT_META[slotId];
+    const nextHistory = [result.record, ...state.departmentShiftHistory].slice(0, 12);
+    saveDepartmentSlots(result.nextSlots);
+    saveDepartmentShiftHistory(nextHistory);
+
+    setState((prev) => ({
+      ...prev,
+      departmentSlots: result.nextSlots,
+      departmentShiftHistory: nextHistory,
+      rooms: prev.rooms.map((r) =>
+        r.id === slotId
+          ? {
+              ...r,
+              subtitle: targetMeta.roomSubtitle,
+              description: targetMeta.description,
+            }
+          : r
+      ),
+      logs: appendLog(
+        prev,
+        bayMeta.name,
+        'ULTRON',
+        `Shifted ONLY ${bayMeta.name} → ${targetMeta.label} (${result.record!.genre.replace(/_/g, ' ')}, ${result.record!.batchScale}× batch, seed #${result.nextSlots[slotId].seed}).`,
+        'command'
+      ),
+    }));
+    return { ok: true };
+  };
+
+  const handleToggleDepartmentLock = (slotId: DepartmentSlotId) => {
+    if (slotId === 'research') return;
+    setState((prev) => {
+      const slot = prev.departmentSlots[slotId];
+      if (!slot || slot.permanentLock) return prev;
+      const nextSlots = {
+        ...prev.departmentSlots,
+        [slotId]: { ...slot, locked: !slot.locked },
+      };
+      saveDepartmentSlots(nextSlots);
+      return {
+        ...prev,
+        departmentSlots: nextSlots,
+        logs: appendLog(
+          prev,
+          DEPARTMENT_SLOT_META[slotId].name,
+          'ULTRON',
+          `${DEPARTMENT_SLOT_META[slotId].name} ${nextSlots[slotId].locked ? 'PINNED' : 'UNPINNED'} for department shifting.`,
+          'info'
+        ),
+      };
+    });
+  };
+
+  const handleResetDepartmentsToDefault = (): { resetCount: number; skipped: string[] } => {
+    const defaults = createDefaultDepartmentSlots();
+    const skipped: string[] = [];
+    const nextSlots = { ...state.departmentSlots };
+    let resetCount = 0;
+
+    for (const slotId of DEPARTMENT_SLOT_ORDER) {
+      if (slotId === 'research' || state.departmentSlots[slotId].permanentLock) {
+        skipped.push('Research Lab (FIXED)');
+        continue;
+      }
+      if (state.departmentSlots[slotId].locked) {
+        skipped.push(`${DEPARTMENT_SLOT_META[slotId].shortName} (PINNED)`);
+        continue;
+      }
+      const cur = state.departmentSlots[slotId];
+      const def = defaults[slotId];
+      if (
+        cur.profileId !== def.profileId ||
+        cur.genre !== def.genre ||
+        cur.subject !== def.subject ||
+        cur.batchScale !== def.batchScale
+      ) {
+        nextSlots[slotId] = {
+          ...def,
+          revision: cur.revision + 1,
+          updatedAt: nowStamp(),
+        };
+        resetCount += 1;
+      }
+    }
+
+    if (resetCount > 0) {
+      saveDepartmentSlots(nextSlots);
+      setState((prev) => ({
+        ...prev,
+        departmentSlots: nextSlots,
+        rooms: prev.rooms.map((r) => {
+          const slot = nextSlots[r.id as DepartmentSlotId];
+          if (!slot) return r;
+          const meta = DEPARTMENT_PROFILES[slot.profileId];
+          return {
+            ...r,
+            subtitle: meta.roomSubtitle,
+            description: meta.description,
+          };
+        }),
+        logs: appendLog(
+          prev,
+          'Bridge Deck',
+          'ULTRON',
+          `Reset ${resetCount} unlocked bay(s) to default profiles. Research Lab stayed permanently fixed.`,
+          'command'
+        ),
+      }));
+    }
+
+    return { resetCount, skipped };
+  };
+
+  // === Two-Step License-Quarantined Mechanic Harvester Handlers ===
+  const handleDistillManualMechanic = (params: {
+    title: string;
+    sourceOrigin: string;
+    sourceFileName: string;
+    rawText: string;
+    licenseTag: SourceLicenseTag;
+    targetEngine: InternalEngineId;
+  }): { ok: boolean; error?: string } => {
+    mechanicSeqRef.current += 1;
+    const res = distillMechanicFromSource({
+      ...params,
+      seq: mechanicSeqRef.current,
+    });
+    if (!res.spec) {
+      return { ok: false, error: res.error ?? 'Blocked by harvester filter.' };
+    }
+    const created = res.spec;
+    setState((prev) => {
+      const nextSpecs = [created, ...prev.mechanicSpecs].slice(0, 32);
+      saveMechanicSpecs(nextSpecs);
+      return {
+        ...prev,
+        mechanicSpecs: nextSpecs,
+        logs: appendLog(
+          prev,
+          'Mechanic Harvester',
+          'ULTRON',
+          `Step 1 distilled ${created.code} [${created.licenseTag}] "${created.title}" (raw source stripped, target=${created.targetEngine}).`,
+          created.commercialSafe ? 'info' : 'warning'
+        ),
+      };
+    });
+    return { ok: true };
+  };
+
+  const handleDistillResearchMechanic = (file: ResearchFile): { ok: boolean; error?: string } => {
+    mechanicSeqRef.current += 1;
+    const res = distillMechanicFromResearchFile(file, mechanicSeqRef.current);
+    if (!res.spec) {
+      return { ok: false, error: res.error ?? 'Could not distill research signal.' };
+    }
+    const created = res.spec;
+    setState((prev) => {
+      const nextSpecs = [created, ...prev.mechanicSpecs].slice(0, 32);
+      saveMechanicSpecs(nextSpecs);
+      return {
+        ...prev,
+        mechanicSpecs: nextSpecs,
+        logs: appendLog(
+          prev,
+          'Research → Vibe Lab',
+          'NOVA',
+          `Fed fixed Research signal "${file.title}" into Step 1 firewall (${created.code}, raw text stripped).`,
+          'command'
+        ),
+      };
+    });
+    return { ok: true };
+  };
+
+  const handleSynthesizeMechanicPacket = (specId: string) => {
+    setState((prev) => {
+      const spec = prev.mechanicSpecs.find((s) => s.id === specId);
+      if (!spec) return prev;
+      const bot = prev.vibeBots[0];
+      if (!bot) return prev;
+      vibePacketSeqRef.current += 1;
+      const cleanPacket = screenVibePacketInHouse(
+        synthesizeCleanRoomPacket({
+          spec,
+          bot,
+          seq: vibePacketSeqRef.current,
+        }),
+        'CIPHER'
+      );
+      const nextSpecs = prev.mechanicSpecs.map((s) =>
+        s.id === specId
+          ? { ...s, status: 'synthesized' as const, linkedPacketCode: cleanPacket.code }
+          : s
+      );
+      saveMechanicSpecs(nextSpecs);
+      return {
+        ...prev,
+        mechanicSpecs: nextSpecs,
+        vibeBots: prev.vibeBots.map((b) =>
+          b.id === bot.id
+            ? { ...b, packetsBuilt: b.packetsBuilt + 1, lastBuiltAt: Date.now() }
+            : b
+        ),
+        vibePackets: [cleanPacket, ...prev.vibePackets].slice(0, 20),
+        logs: appendLog(
+          prev,
+          'Vibe Coding (Factory 2)',
+          bot.name,
+          `Step 2 clean-room synthesized ${cleanPacket.code} from ${spec.code} (${cleanPacket.checksPassed.length}/5 checks passed).`,
+          'command'
+        ),
+      };
+    });
+  };
+
+  const handleBuildAssetFromMechanic = async (spec: MechanicSpec) => {
+    const engineMeta = INTERNAL_ENGINES[spec.targetEngine];
+    if (!engineMeta.generatorKind) return;
+    await handleRunGenerator(
+      engineMeta.generatorKind,
+      spec.title,
+      engineMeta.generatorKind === 'sprite'
+        ? 'creature'
+        : engineMeta.generatorKind === 'loop'
+          ? 'dark'
+          : engineMeta.generatorKind === 'thumbnail'
+            ? 'neon'
+            : 'arcade',
+      `Factory 2 · Clean-Room (${spec.code})`,
+      'PIXEL'
+    );
+    setState((prev) => {
+      const nextSpecs = prev.mechanicSpecs.map((s) =>
+        s.id === spec.id
+          ? { ...s, status: 'synthesized' as const, linkedLibraryTitle: spec.title }
+          : s
+      );
+      saveMechanicSpecs(nextSpecs);
+      return { ...prev, mechanicSpecs: nextSpecs };
+    });
+  };
+
+  const handleDeleteMechanicSpec = (specId: string) => {
+    setState((prev) => {
+      const nextSpecs = prev.mechanicSpecs.filter((s) => s.id !== specId);
+      saveMechanicSpecs(nextSpecs);
+      return { ...prev, mechanicSpecs: nextSpecs };
+    });
+  };
+
   const handleAddObjective = (
     label: string,
     sector: string,
@@ -2162,7 +2476,7 @@ export default function App() {
             history: state.chatMessages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
             snapshot,
           }),
-          signal: AbortSignal.timeout(28000),
+          signal: AbortSignal.timeout(21000),
         });
 
         const textBody = await res.text();
@@ -2196,11 +2510,15 @@ export default function App() {
         }
 
         if (!res.ok || !data.ok) {
+          const rawErr = data.error || `Server AI returned HTTP ${res.status}.`;
+          const isTimeout = /timeout|timed out|abort/i.test(rawErr);
           appendChatMessage({
             role: 'ultron',
             sender: 'ULTRON',
             via: 'SERVER AI ERROR',
-            text: data.error || `Server AI returned HTTP ${res.status}.`,
+            text: isTimeout
+              ? `${rawErr} Local commands still run instantly (try "status", "what research is available", "reset departments to default", or "RPG demo").`
+              : rawErr,
           });
           return;
         }
@@ -2746,6 +3064,78 @@ export default function App() {
       return;
     }
 
+    // Compound/direct local handlers: research/specs available to devs + reset departments to default
+    const asksResearchAvailable =
+      /\b(what|which|show|list)\b/.test(cmd) &&
+      /\b(research|intel|specs?|mechanics?|harvester|studies)\b/.test(cmd);
+    const asksResetDepartments =
+      /\b(reset|default|restore|switch.*back)\b/.test(cmd) &&
+      /\b(dept|depts|department|departments|bay|bays|all)\b/.test(cmd);
+
+    if (asksResearchAvailable || asksResetDepartments) {
+      const replyParts: string[] = [];
+      const actions: string[] = [];
+
+      if (asksResearchAvailable) {
+        const allResearchFiles = state.researchTracks.flatMap((t) => t.files);
+        const rfList = allResearchFiles
+          .slice(0, 4)
+          .map((rf) => `"${rf.title}"`)
+          .join(', ');
+        const specList = state.mechanicSpecs
+          .slice(0, 4)
+          .map(
+            (s) =>
+              `${s.code} ${s.title} [${s.commercialSafe ? 'MIT/APACHE' : 'STUDY FIREWALL → CLEAN-ROOM'}]`
+          )
+          .join('; ');
+        replyParts.push(
+          `Research Lab (${allResearchFiles.length} live briefs, permanently fixed): ${rfList || 'none yet'}.`
+        );
+        replyParts.push(
+          `Distilled dev specs (${state.mechanicSpecs.length} ready in Factory 2 Harvester): ${specList || 'none yet'}.`
+        );
+        actions.push(`${allResearchFiles.length} research briefs`, `${state.mechanicSpecs.length} dev specs`);
+      }
+
+      if (asksResetDepartments) {
+        const { resetCount, skipped } = handleResetDepartmentsToDefault();
+        replyParts.push(
+          resetCount > 0
+            ? `Reset ${resetCount} open bay(s) back to defaults (Factory 1 → Etsy Shop, Factory 2 → Code Lab, Media → Audio Studio). Skipped: ${skipped.join(', ')}.`
+            : `All unlocked bays are already at default profiles. Kept locked: ${skipped.join(', ')}.`
+        );
+        actions.push(resetCount > 0 ? `Reset ${resetCount} bay(s)` : 'Already default');
+      }
+
+      appendChatMessage({
+        role: 'ultron',
+        sender: 'ULTRON',
+        via: asksResearchAvailable && asksResetDepartments ? 'RESEARCH & DEPTS' : asksResearchAvailable ? 'RESEARCH ROSTER' : 'DEPT ROUTER',
+        text: replyParts.join(' '),
+        actionsTaken: actions,
+      });
+      return;
+    }
+
+    if (
+      /\b(what|which|show|list)\b/.test(cmd) &&
+      /\b(engine|engines|demo|demos|concept|concepts|genres?)\b/.test(cmd)
+    ) {
+      appendChatMessage({
+        role: 'ultron',
+        sender: 'ULTRON',
+        via: 'ENGINE ROSTER',
+        text: [
+          'Live in-browser engines ready right now: 1) HTML5 Canvas Game Engine (Open-World Cell-Streaming RPG, Platformer, Space Shooter, Breakout/Pong, Flappy, Catcher), 2) PixelLab 8-Frame Sprite Sheets (PNG), 3) WebAudio Loop & SFX Synth (WAV), 4) 1280×720 Thumbnail Renderer (PNG), and 5) Godot 4.x Android .ZIP Scaffolder (GL Compatibility).',
+          'Full 3D desktop runtimes (ComfyUI GPU / local LLM) stay staged for LAN — Godot 4 .ZIPs open natively in the Godot 4 Android Editor on your phone.',
+          'Try typing: "RPG demo like morrowind", "platformer demo", or "space shooter demo".',
+        ].join(' '),
+        actionsTaken: ['6 game concepts live', 'Godot 4 Android .ZIP ready'],
+      });
+      return;
+    }
+
     if (/\b(skill|skills|engine|engines|roster)\b/.test(cmd)) {
       setSkillTreeModalOpen(true);
       appendChatMessage({
@@ -2847,15 +3237,25 @@ export default function App() {
       });
       return;
     }
-    if (/\bcipher\b|\bgame\b|\bflappy\b|\bbreakout\b|\bshooter\b/.test(cmd) && !cmd.includes('shift')) {
-      const brief = trimmedRaw.replace(/cipher/i, '').trim() || trimmedRaw;
-      void handleRunGenerator('game', brief, 'arcade', 'Factory 2 · Assets', 'CIPHER');
+    if (
+      /\b(cipher|game|demo|prototype|playable|myst|fallout|isometric|zomboid|point[\s-]*and[\s-]*click|lockpick|puzzle\s*room|rpg|morrowind|skyrim|oblivion|zelda|open[\s-]*world|dungeon|roguelike|roguelite|platformer|flappy|breakout|pong|shooter|invader|asteroid)\b/.test(
+        cmd
+      ) &&
+      !cmd.includes('shift') &&
+      !/\b(what|which|how|why)\b/.test(cmd)
+    ) {
+      const brief = trimmedRaw.replace(/\bcipher\b/i, '').trim() || trimmedRaw;
+      const concept = detectGameConcept(brief);
+      void handleRunGenerator('game', brief, concept.mechanic, 'Factory 2 · Vibe Coder', 'CIPHER');
       appendChatMessage({
         role: 'ultron',
         sender: 'ULTRON',
-        via: 'VIBE LAB',
-        text: `Assigned CIPHER to compile playable HTML5 build for "${brief}" into Library.`,
-        actionsTaken: ['CIPHER · HTML5 Build'],
+        via: 'VIBE LAB · HTML5 ENGINE',
+        text: `Built playable "${concept.label}" for "${brief}" using the live HTML5 Canvas Game Engine and saved it to Product Library (tap PLAY DEMO). Included: ${concept.summary} Controls: ${concept.controls}`,
+        actionsTaken: [
+          `CIPHER · ${concept.mechanic.toUpperCase()}`,
+          'Saved to Library',
+        ],
       });
       return;
     }
@@ -3401,6 +3801,12 @@ export default function App() {
         onOpenColdWallet={() => setColdWalletModalOpen(true)}
         onOpenSkillTree={() => setSkillTreeModalOpen(true)}
         onOpenNeuralSwarm={() => setNeuralModalOpen(true)}
+        onOpenDepartments={() => {
+          const defaultBay: DepartmentSlotId =
+            state.activeView === 'factory2' ? 'factory2' : 'factory1';
+          setDeptModalBayId(defaultBay);
+          setDeptModalOpen(true);
+        }}
       />
 
       <div className="flex-1 flex overflow-hidden">
@@ -3571,6 +3977,11 @@ export default function App() {
               onShiftWorkerAssist={handleShiftWorkerAssist}
               onReturnWorkerHome={handleReturnWorkerHome}
               onRunGenerator={handleRunGenerator}
+              activeSlot={state.departmentSlots.factory1}
+              onOpenDepartmentSwitcher={() => {
+                setDeptModalBayId('factory1');
+                setDeptModalOpen(true);
+              }}
             />
           )}
 
@@ -3610,6 +4021,18 @@ export default function App() {
               onPushVibePacketToQa={handlePushVibePacketToQa}
               onSendVibePacketToSale={handleSendVibePacketToSale}
               onDeleteVibePacket={handleDeleteVibePacket}
+              activeSlot={state.departmentSlots.factory2}
+              onOpenDepartmentSwitcher={() => {
+                setDeptModalBayId('factory2');
+                setDeptModalOpen(true);
+              }}
+              mechanicSpecs={state.mechanicSpecs}
+              researchFiles={state.researchTracks.flatMap((t) => t.files)}
+              onDistillManualMechanic={handleDistillManualMechanic}
+              onDistillResearchMechanic={handleDistillResearchMechanic}
+              onSynthesizeMechanicPacket={handleSynthesizeMechanicPacket}
+              onBuildAssetFromMechanic={handleBuildAssetFromMechanic}
+              onDeleteMechanicSpec={handleDeleteMechanicSpec}
             />
           )}
 
@@ -3828,6 +4251,17 @@ export default function App() {
               samplesSeen: neuralRef.current.samplesSeen,
             });
           }}
+        />
+      )}
+      {deptModalOpen && (
+        <DepartmentSwitcherModal
+          slots={state.departmentSlots}
+          history={state.departmentShiftHistory}
+          initialBayId={deptModalBayId}
+          onShiftSlot={handleShiftDepartmentSlot}
+          onToggleLock={handleToggleDepartmentLock}
+          onResetOpenBays={handleResetDepartmentsToDefault}
+          onClose={() => setDeptModalOpen(false)}
         />
       )}
     </div>
